@@ -168,8 +168,14 @@ def _normalizar_estado(valor: object) -> str:
     return _normalizar_texto(valor)
 
 
-def _subrayar_fila(ws, row_idx: int, col_inicio: int, col_fin: int):
-    marcador = PatternFill(start_color="FFF59D", end_color="FFF59D", fill_type="solid")
+def _subrayar_fila(
+    ws,
+    row_idx: int,
+    col_inicio: int,
+    col_fin: int,
+    color: str = "FFF59D",
+):
+    marcador = PatternFill(start_color=color, end_color=color, fill_type="solid")
     for col in range(col_inicio, col_fin + 1):
         celda = ws.cell(row=row_idx, column=col)
         celda.fill = marcador
@@ -276,7 +282,11 @@ def procesar_actualizacion_puestos(
                 if not _perfil_permitido(perfil):
                     continue
 
-                puestos = _valor_col(fila, col_ruta)
+                col_puesto_cruces = (
+                    col_puesto if key == "PROMOTOR" and col_puesto is not None
+                    else col_ruta
+                )
+                puestos = _valor_col(fila, col_puesto_cruces)
                 correo = _valor_col(fila, col_correo)
                 nombre_completo = _valor_col(fila, col_nombre_completo)
                 nombre = _valor_col(fila, col_nombre)
@@ -446,9 +456,9 @@ def procesar_actualizacion_puestos(
         for row_idx in reversed(filas_a_eliminar):
             ws_puestos.delete_rows(row_idx)
 
-        # ── Subrayar puestos/correos nuevos en Cruces ───────────────
-        # Se pinta la fila si el Puesto (columna A) o el Correo
-        # (columna B) no existen ya en la hoja Puestos.
+        # ── Marcar puestos/correos nuevos en Cruces ─────────────────
+        # Un correo existente puede haber generado un EDIT, por lo que
+        # no debe marcarse aunque el nuevo puesto todavía no exista.
         for row_idx in range(2, ws_cruces.max_row + 1):
             puesto_cruces = ws_cruces.cell(row=row_idx, column=1).value
             correo_cruces = ws_cruces.cell(row=row_idx, column=2).value
@@ -459,7 +469,18 @@ def procesar_actualizacion_puestos(
             puesto_nuevo = bool(puesto_cruces) and _normalizar_texto(puesto_cruces) not in puestos_catalogo
             correo_nuevo = bool(correo_cruces) and _normalizar_correo(correo_cruces) not in correos_catalogo
 
-            if puesto_nuevo or correo_nuevo:
+            correo_norm = _normalizar_correo(correo_cruces)
+            puesto_sin_correo_asociable = (
+                puesto_nuevo
+                and (
+                    not correo_norm
+                    or correo_norm not in correos_catalogo
+                )
+            )
+
+            if puesto_sin_correo_asociable:
+                _subrayar_fila(ws_cruces, row_idx, 1, 6, color="FFD54F")
+            elif correo_nuevo:
                 _subrayar_fila(ws_cruces, row_idx, 1, 6)
 
         # Ajuste simple de anchos para facilitar la lectura.

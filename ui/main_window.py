@@ -17,6 +17,7 @@ from ui.vista_catalogo_lugares import VistaActualizarCatalogoLugares
 from ui.vista_dividir_archivo import VistaDividirArchivo
 from ui.vista_selector_formato import VistaSelectorFormato
 from ui.vista_actualizacion_puestos import VistaActualizacionPuestos
+from ui.vista_actualizacion_nominas import VistaActualizacionNominas
 
 
 HOVER_BG = "#F8FEFF"
@@ -50,6 +51,11 @@ CARDS = [
         "titulo": "Actualización de puestos",
         "subtitulo": "Electrolit MX",
         "vista": VistaActualizacionPuestos,
+    },
+    {
+        "titulo": "Actualización de nóminas",
+        "subtitulo": "Electrolit MX",
+        "vista": VistaActualizacionNominas,
     },
 ]
 
@@ -270,6 +276,10 @@ class MainWindow(QMainWindow):
         self._vista_actualizacion_puestos = VistaActualizacionPuestos(back_cb=self._go_home)
         self._stack.addWidget(self._vista_actualizacion_puestos)
 
+        # Página 7
+        self._vista_actualizacion_nominas = VistaActualizacionNominas(back_cb=self._go_home)
+        self._stack.addWidget(self._vista_actualizacion_nominas)
+
     # ── Navegación ────────────────────────────────────────────────────
     def _navigate_to(self, vista_class):
         mapping = {
@@ -278,6 +288,7 @@ class MainWindow(QMainWindow):
             VistaDividirArchivo:            4,
             VistaSelectorFormato:           5,
             VistaActualizacionPuestos:      6,
+            VistaActualizacionNominas:      7,
         }
         idx = mapping.get(vista_class)
         if idx is not None:

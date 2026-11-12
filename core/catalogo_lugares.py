@@ -104,7 +104,7 @@ _MAPEO_ADD = (
 )
 
 # ── Nombres de hoja esperados ────────────────────────────────────────
-_HOJAS_CLIENTE = ("BD", "CATALOGO DE LUGARES")
+_HOJAS_CLIENTE = ("BD", "CATALOGO DE LUGARES", "LUGARES")
 _HOJA_SISTEMA = "Lugares"
 
 # ── Límite de registros por archivo de salida ────────────────────────
@@ -377,6 +377,15 @@ def _similaridad_texto(a: str, b: str) -> float:
     return SequenceMatcher(None, a, b).ratio()
 
 
+def _buscar_nombre_hoja(wb, nombre_esperado: str) -> str | None:
+    """Devuelve el nombre real de una hoja ignorando mayúsculas y acentos."""
+    objetivo = _normalizar_nombre_hoja(nombre_esperado)
+    for nombre in wb.sheetnames:
+        if _normalizar_nombre_hoja(nombre) == objetivo:
+            return nombre
+    return None
+
+
 def _normalizar_activo(estado_raw: str):
     """
     Convierte estado de activo desde texto a valor de sistema.
@@ -482,21 +491,6 @@ def _cargar_datos_maestro_lugares(ruta_maestro: str) -> tuple[dict[str, dict[str
         return datos_cliente, hoja_cliente, fila_enc_cliente, col_branch
     finally:
         wb_cliente.close()
-
-
-def _fusionar_maestros(principal: dict[str, dict[str, str]], secundario: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
-    """Fusiona dos maestros dando prioridad al primero cuando una columna se repite."""
-    fusionado = {branch_id: dict(datos) for branch_id, datos in principal.items()}
-    for branch_id, datos_extra in secundario.items():
-        if branch_id not in fusionado:
-            fusionado[branch_id] = dict(datos_extra)
-            continue
-
-        destino = fusionado[branch_id]
-        for col, valor in datos_extra.items():
-            if not destino.get(col) and valor:
-                destino[col] = valor
-    return fusionado
 
 
 def _activo_a_tags_estatus(valor_activo: int | None) -> str | None:
@@ -662,15 +656,13 @@ def _resolver_combinacion_mas_cercana(canal: str, cadena: str, formato: str, cat
 
 def actualizar_catalogo_lugares(
     ruta_maestro: str,
-        ruta_layout_places: str,
-    carpeta_salida: str,
-    ruta_maestro_extra: str | None = None) -> bool:
+    ruta_layout_places: str,
+    carpeta_salida: str) -> bool:
     """
     Actualiza layout_places con los datos del Maestro de lugares.
 
     Args:
         ruta_maestro:       Ruta al archivo Maestro de lugares principal (cliente).
-        ruta_maestro_extra:  Ruta al segundo Maestro de lugares opcional.
         ruta_layout_places: Ruta al archivo layout_places (nuestro catálogo).
         carpeta_salida:     Carpeta donde se guardará el resultado.
 
@@ -681,16 +673,11 @@ def actualizar_catalogo_lugares(
     print("=" * 55)
     print("--- Actualizar Catálogo de Lugares ---")
     print("=" * 55)
-    print(f"  Maestro 1: {os.path.basename(ruta_maestro)}")
-    if ruta_maestro_extra:
-        print(f"  Maestro 2: {os.path.basename(ruta_maestro_extra)}")
+    print(f"  Maestro: {os.path.basename(ruta_maestro)}")
     print(f"  Catálogo: {os.path.basename(ruta_layout_places)}")
 
-    # ── 1. Cargar Maestro(s) de lugares (cliente) ────────────────────
+    # ── 1. Cargar Maestro de lugares (cliente) ───────────────────────
     datos_cliente, hoja_cliente, fila_enc_cliente, col_branch = _cargar_datos_maestro_lugares(ruta_maestro)
-    if ruta_maestro_extra:
-        datos_maestro_extra, _, _, _ = _cargar_datos_maestro_lugares(ruta_maestro_extra)
-        datos_cliente = _fusionar_maestros(datos_cliente, datos_maestro_extra)
 
     print(f"  Registros en Maestro: {len(datos_cliente)}")
 
@@ -709,12 +696,13 @@ def actualizar_catalogo_lugares(
     except Exception as exc:
         raise RuntimeError(f"No se pudo abrir layout_places: {exc}")
 
-    if _HOJA_SISTEMA not in wb_sistema.sheetnames:
+    nombre_hoja_sistema = _buscar_nombre_hoja(wb_sistema, _HOJA_SISTEMA)
+    if nombre_hoja_sistema is None:
         available = ", ".join(wb_sistema.sheetnames)
         wb_sistema.close()
         raise RuntimeError(f"No se encontró la hoja '{_HOJA_SISTEMA}' en layout_places.\n"
                            f"Hojas disponibles: {available}")
-    ws_sistema = wb_sistema[_HOJA_SISTEMA]
+    ws_sistema = wb_sistema[nombre_hoja_sistema]
 
     fila_enc_sistema = _encontrar_fila_encabezados(ws_sistema, _COLS_SISTEMA)
     print(f"  Fila de encabezados (layout_places): {fila_enc_sistema}")
@@ -774,7 +762,7 @@ def actualizar_catalogo_lugares(
         ruta_faltantes = os.path.join(carpeta_salida, "codigos_no_encontrados_en_catalogo.xlsx")
         shutil.copy2(ruta_layout_places, ruta_faltantes)
         wb_falt = openpyxl.load_workbook(ruta_faltantes, keep_links=False)
-        ws_falt = wb_falt[_HOJA_SISTEMA]
+        ws_falt = wb_falt[nombre_hoja_sistema]
         catalogo_combos = _construir_catalogo_combinaciones_formato(wb_falt)
         ajustes_combinacion = 0
 
@@ -910,13 +898,6 @@ def actualizar_catalogo_lugares(
         datos = datos_cliente[codigo_str]
         fila_modificada = False
 
-        # Conservar el estatus original del layout antes de actualizarlo.
-        estatus_previo = None
-        if "tags_ESTATUS" in mapa_sistema:
-            estatus_previo = fila_cells[mapa_sistema["tags_ESTATUS"] - 1].value
-        if "tags_ESTATUS_PREVIO" in mapa_sistema:
-            fila_cells[mapa_sistema["tags_ESTATUS_PREVIO"] - 1].value = estatus_previo
-
         # Recorrer el mapeo cliente → sistema
         for col_cliente, destino in _MAPEO.items():
             nuevo_val_str = datos.get(col_cliente, "")
@@ -996,15 +977,15 @@ def actualizar_catalogo_lugares(
                 if "tags_ESTATUS" in mapa_sistema:
                     nuevo_estatus_txt = _activo_a_tags_estatus(nuevo_activo)
                     cell_estatus = fila_cells[mapa_sistema["tags_ESTATUS"] - 1]
-                    if _normalizar(nuevo_estatus_txt) != _normalizar(cell_estatus.value):
+                    estatus_actual = cell_estatus.value
+                    if "tags_ESTATUS_PREVIO" in mapa_sistema:
+                        cell_estatus_previo = fila_cells[mapa_sistema["tags_ESTATUS_PREVIO"] - 1]
+                        if _normalizar(cell_estatus_previo.value) != _normalizar(estatus_actual):
+                            cell_estatus_previo.value = estatus_actual
+                            fila_modificada = True
+                    if _normalizar(nuevo_estatus_txt) != _normalizar(estatus_actual):
                         cell_estatus.value = nuevo_estatus_txt
                         fila_modificada = True
-
-        if ("tags_ESTATUS" in mapa_sistema and
-                "tags_ESTATUS_PREVIO" in mapa_sistema and
-                _normalizar(estatus_previo) != _normalizar(
-                    fila_cells[mapa_sistema["tags_ESTATUS"] - 1].value)):
-            fila_modificada = True
 
         if fila_modificada:
             fila_cells[col_accion - 1].value = "UPDATE"
@@ -1052,7 +1033,7 @@ def actualizar_catalogo_lugares(
             # Copiar el archivo actualizado para preservar todo el formato y propiedades
             shutil.copy2(ruta_salida, ruta_p)
             wb_p = openpyxl.load_workbook(ruta_p, keep_links=False)
-            ws_p = wb_p[_HOJA_SISTEMA]
+            ws_p = wb_p[nombre_hoja_sistema]
             # Eliminar filas de datos anteriores; conservar encabezados
             filas_en_copia = ws_p.max_row
             if filas_en_copia > fila_enc_sistema:

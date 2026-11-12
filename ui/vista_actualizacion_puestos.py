@@ -89,15 +89,9 @@ class VistaActualizacionPuestos(QWidget):
         section_title.setFont(QFont("Segoe UI", 13, QFont.Bold))
         section_title.setStyleSheet("color: #0098C4;")
         outer.addWidget(section_title)
-        outer.addSpacing(8)
 
         steps_frame = QWidget()
-        steps_frame.setStyleSheet(
-            "QWidget { background-color: #F8FAFB; border: 1px solid #D7DEE3; border-radius: 12px; }"
-        )
         steps_layout = QVBoxLayout(steps_frame)
-        steps_layout.setContentsMargins(18, 14, 18, 14)
-        steps_layout.setSpacing(6)
 
         steps = QLabel(
             "1. Verifica los datos nuevos del catálogo de puestos.\n"
@@ -110,7 +104,7 @@ class VistaActualizacionPuestos(QWidget):
         steps.setWordWrap(True)
         steps_layout.addWidget(steps)
         outer.addWidget(steps_frame)
-        outer.addSpacing(18)
+        outer.addSpacing(15)
 
         req_title = QLabel("Requerimientos")
         req_title.setFont(QFont("Segoe UI", 13, QFont.Bold))
