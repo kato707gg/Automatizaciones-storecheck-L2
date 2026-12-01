@@ -337,7 +337,9 @@ def procesar_actualizacion_puestos(
         )) or 6
         col_nombre_p = 2
         col_estado_v = 22
-        col_accion_w = 23
+        col_accion = _buscar_columna(ws_puestos, fila_enc_p, ("Acción", "Accion"))
+        if col_accion is None:
+            raise ValueError("No se encontro la columna 'Acción' en la hoja 'Puestos'.")
 
         # Mapa correo -> puesto desde Cruces
         mapa_cruces = {}
@@ -375,7 +377,7 @@ def procesar_actualizacion_puestos(
             puesto_actual_base = _limpiar_duplicado(puesto_actual_raw)
             if puesto_actual_base != str(puesto_en_cruces).strip():
                 ws_puestos.cell(row=row_idx, column=col_puesto_p, value=puesto_en_cruces)
-                ws_puestos.cell(row=row_idx, column=col_accion_w, value="EDIT")
+                ws_puestos.cell(row=row_idx, column=col_accion, value="EDIT")
 
         registros_por_nombre = {}
         for row_idx in range(fila_datos_p, max_row_p + 1):
@@ -422,7 +424,7 @@ def procesar_actualizacion_puestos(
                                 value=_agregar_sufijo_duplicado(registro["nombre"]),
                             )
                     for registro in registros_correo:
-                        ws_puestos.cell(row=registro["row"], column=col_accion_w, value="IGNORE")
+                        ws_puestos.cell(row=registro["row"], column=col_accion, value="IGNORE")
 
             for registro in registros:
                 correo_norm = registro["correo_norm"]
@@ -440,7 +442,7 @@ def procesar_actualizacion_puestos(
                         column=col_nombre_p,
                         value=_agregar_sufijo_duplicado(registro["nombre"]),
                     )
-                    ws_puestos.cell(row=registro["row"], column=col_accion_w, value="UNASSIGN")
+                    ws_puestos.cell(row=registro["row"], column=col_accion, value="UNASSIGN")
 
         # ── Filtrar perfiles permitidos en hoja Puestos (columna C) ─
         # Solo deben permanecer en el archivo final las filas cuyo

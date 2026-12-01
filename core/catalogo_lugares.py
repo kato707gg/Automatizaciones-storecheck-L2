@@ -714,6 +714,12 @@ def actualizar_catalogo_lugares(
         columna: (columna,)
         for columna in _COLS_SISTEMA
     }
+    alias_sistema["tags_ESTATUS"] = ("tags_ESTATUS", "Estatus", "ESTATUS")
+    alias_sistema["tags_ESTATUS_PREVIO"] = (
+        "tags_ESTATUS_PREVIO",
+        "Estatus_previo",
+        "Estatus previo",
+    )
     alias_sistema["Código Retailer"] = (
         "Código Retailer",
         "Codigo Retailer",
